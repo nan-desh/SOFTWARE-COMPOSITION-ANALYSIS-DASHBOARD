@@ -1,0 +1,416 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Software Composition Analysis Dashboard</title>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{--ink:#111418;--mute:#5c6570;--line:#e3e6ea;--soft:#f6f7f9;--crit:#b3261e;--high:#c75f0a;--med:#9a7b06;--low:#56616d}
+*{box-sizing:border-box}
+body{margin:0;background:var(--card);color:var(--ink);font:15px/1.55 'IBM Plex Sans',system-ui,sans-serif}
+header{position:sticky;top:0;z-index:5;background:var(--card);border-bottom:1px solid var(--line);display:flex;gap:28px;align-items:center;padding:0 24px;min-height:62px}
+header b{font-size:19px}
+nav{display:flex;gap:4px}
+nav button{border:0;border-bottom:3px solid transparent;border-radius:0;background:none;color:var(--mute);height:62px;padding:0 14px}
+nav button.on{border-bottom-color:var(--ink);color:var(--ink);font-weight:600}
+main{max-width:960px;margin:auto;padding:28px 20px 60px}
+h1{font-size:30px;line-height:1.2;margin:0 0 6px;letter-spacing:-.01em}h2{font-size:19px;margin:34px 0 12px}p{margin:4px 0;color:var(--mute)}
+button,input,select,textarea{font:inherit;color:inherit;border-radius:8px}
+button{cursor:pointer;border:1px solid var(--line);background:var(--card);padding:9px 16px;font-weight:500}
+button.primary{background:var(--ink);border-color:var(--ink);color:#fff}
+button:disabled{opacity:.5;cursor:wait}
+input,select,textarea{border:1px solid #cfd4da;padding:9px 12px;background:var(--card)}
+textarea{width:100%;height:150px;font:12px/1.6 ui-monospace,monospace;margin:10px 0}
+:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+summary{cursor:pointer;font-weight:600}
+#input{border:2px dashed #cfd4da;border-radius:12px;padding:18px 20px;margin-top:20px}
+#input .drop{margin:12px 0 4px}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+#tools{display:none;margin-top:10px}.has #tools{display:flex}
+.box{border:1px solid var(--line);border-radius:12px;padding:18px 20px;margin-top:12px}
+.verdict{border:2px solid var(--ink);border-radius:14px;padding:24px;margin-top:24px;display:flex;gap:24px;align-items:center}
+.grade{font-size:64px;font-weight:600;line-height:1;border-right:1px solid var(--line);padding-right:24px}
+.bar{display:flex;height:14px;border-radius:7px;overflow:hidden;background:var(--line);gap:2px;margin:14px 0}
+.bar i{background:var(--c)}
+.card{border:1px solid var(--line);border-left:5px solid var(--c);border-radius:10px;padding:14px 18px;margin-bottom:10px}
+.card h3{margin:6px 0 2px;font-size:16px}
+div[data-id]{cursor:pointer}div[data-id]:hover{background:var(--soft)}
+.scroll{overflow-x:auto}
+table{width:100%;border-collapse:collapse}
+th,td{text-align:left;padding:11px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-weight:500;color:var(--mute);background:var(--soft)}
+.sev{display:inline-flex;align-items:center;gap:6px;font-weight:600}
+.sev::before{content:'';width:9px;height:9px;border-radius:50%;background:var(--c)}
+.CRITICAL{--c:var(--crit)}.HIGH{--c:var(--high)}.MODERATE{--c:var(--med)}.LOW{--c:var(--low)}.UNKNOWN{--c:#aeb4bb}
+code{display:block;background:var(--soft);border:1px solid var(--line);padding:9px 12px;border-radius:8px;margin-top:8px;overflow-x:auto;white-space:nowrap}
+dialog{border:1px solid var(--line);border-radius:14px;max-width:640px;width:92%;padding:24px;overflow-wrap:anywhere}
+dialog::backdrop{background:rgba(0,0,0,.3)}
+#detail pre{white-space:pre-wrap;font:inherit;color:var(--mute)}
+#status{margin-top:10px;font-weight:500}
+#report{display:none}
+
+:root{--bg:#f3f5fc;--card:#fff;--ink:#141a33;--mute:#59637f;--line:#e1e6f3;--soft:#eef1fb;--accent:#4f46e5;--accent2:#06b6d4;--ok:#16a34a;--crit:#dc2626;--high:#ea580c;--med:#ca8a04;--low:#64748b}
+[data-theme=dark]{--bg:#0d1120;--card:#171d33;--ink:#eef1fb;--mute:#a1abc6;--line:#2a3252;--soft:#1f2745;--accent:#8b8cff;--ok:#4ade80}
+body{background:var(--bg)}body.big{font-size:17px}
+header{box-shadow:0 1px 14px rgba(30,40,100,.07)}
+header b{font-size:22px;background:linear-gradient(90deg,var(--accent),var(--accent2));-webkit-background-clip:text;background-clip:text;color:transparent}
+nav button.on{border-bottom-color:var(--accent);color:var(--accent)}
+#prefs{margin-left:auto;display:flex;gap:6px}#prefs button{padding:6px 12px;min-height:0;border-radius:20px}
+button.primary{background:linear-gradient(90deg,var(--accent),#7c3aed);border:0;color:#fff;padding:12px 24px;border-radius:12px;box-shadow:0 6px 16px rgba(79,70,229,.35)}
+#input,.box,.card,dialog{border-radius:16px}.card{box-shadow:0 2px 10px rgba(30,40,100,.05)}
+.verdict{border:1px solid var(--line);border-radius:22px;box-shadow:0 10px 34px rgba(79,70,229,.12);background:var(--card)}
+.ring{position:relative;width:132px;height:132px;flex:none;color:var(--ink)}.ring svg{transform:rotate(-90deg)}
+.ring .t{position:absolute;inset:0;display:grid;place-content:center;text-align:center;line-height:1.2}.ring b{font-size:36px}.ring small{color:var(--mute);font-size:12px}
+.A{--ring:var(--ok)}.B{--ring:#65a30d}.C{--ring:var(--med)}.D{--ring:var(--high)}.F{--ring:var(--crit)}
+.next{border:1px solid var(--accent);background:var(--soft);border-radius:14px;padding:14px 18px;margin-top:16px}
+.steps{display:flex;gap:8px;list-style:none;padding:0;margin:18px 0 0;flex-wrap:wrap}
+.steps li{padding:6px 14px;border-radius:20px;background:var(--soft);color:var(--mute);font-size:13px}
+.steps li.on{background:var(--accent);color:#fff}.steps li.ok{background:var(--ok);color:#fff}
+.prog{height:10px;border-radius:5px;background:var(--line);overflow:hidden;margin:10px 0}.prog i{display:block;height:100%;background:var(--ok)}
+.tag{display:inline-block;padding:2px 10px;border-radius:12px;background:var(--soft);font-size:12px;font-weight:600}
+label{cursor:pointer}input[type=checkbox]{width:18px;height:18px;accent-color:var(--accent);vertical-align:-3px}
+th,code{background:var(--soft)}
+@media(max-width:720px){.ring{margin:0 auto 10px}}
+@media print{:root{--ink:#000;--mute:#333;--card:#fff}}
+@media screen and (max-width:720px){
+header{padding:0 16px;min-height:52px}
+nav{position:fixed;left:0;right:0;bottom:0;z-index:5;background:var(--card);border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(6,1fr);gap:0;padding-bottom:env(safe-area-inset-bottom,0px)}
+nav button{height:54px;padding:0;font-size:11px;border-bottom:0;border-top:3px solid transparent}
+nav button.on{border-top-color:var(--ink)}
+main{padding:18px 14px 90px}
+h1{font-size:23px}
+input,select,textarea{font-size:16px}
+input:not([type=file]),select{width:100%}
+input[type=file]{max-width:100%}
+button{min-height:44px}
+.verdict{display:block;padding:18px}.grade{border:0;padding:0 0 8px;font-size:52px}
+.row>button{flex:1 1 45%}
+#view table,#view tbody,#view tr,#view td{display:block}
+#view tr:first-child{display:none}
+#view tr{border:1px solid var(--line);border-radius:10px;padding:8px 12px;margin-bottom:10px}
+#view td{border:0;padding:3px 0}
+#view td[data-label]::before{content:attr(data-label)": ";color:var(--mute)}
+}
+@media print{header,main,dialog{display:none!important}#report{display:block!important}tr{break-inside:avoid}}
+</style>
+</head>
+<body>
+<header><b>DepScope</b><nav id="nav"></nav><div id="prefs"><button id="theme">Dark</button><button id="big" aria-label="Larger text">A+</button></div></header>
+<main>
+<h1>Is your project safe to ship?</h1>
+<p>Add your dependency file. We check every package for known security problems and tell you what to update.</p>
+<ol class="steps" id="steps"></ol>
+<details id="input" open><summary>Add your file</summary>
+  <div class="row drop"><input type="file" id="file" accept=".json,.txt" aria-label="Dependency file"><span>or drag it onto this page</span></div>
+  <details><summary>Paste the text instead</summary><textarea id="src" aria-label="Dependency file contents"></textarea></details>
+  <p>Works with package.json, package-lock.json and requirements.txt.</p>
+  <button class="primary" id="scan">Check my project</button>
+</details>
+<p id="status" role="status">Package names and versions are sent to OSV.dev and deps.dev.</p>
+<div class="row" id="tools"><button id="print">Save PDF report</button><button id="copysum">Copy summary</button><button id="csv">Download CSV</button><button id="sbom">Download SBOM</button></div>
+<div id="view"></div>
+</main>
+<dialog id="dlg"><div id="detail"></div><form method="dialog"><button>Close</button></form></dialog>
+<div id="report"></div>
+<script>
+const $=id=>document.getElementById(id);
+const RANK={CRITICAL:4,HIGH:3,MODERATE:2,LOW:1,UNKNOWN:0};
+const VIEWS=['Overview','Vulnerabilities','Fix plan','Dependencies','Licenses','Help'];
+let tab='Overview',deps=[],vulns=[],scanned=false,q='',filter='';
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const ignored=new Map();
+const key=v=>v.id+'|'+v.dep.name+'@'+v.dep.version;
+const active=()=>vulns.filter(v=>!ignored.has(key(v)));
+const badge=s=>`<span class="sev ${s}">${s[0]+s.slice(1).toLowerCase()}</span>`;
+const norm=(n,eco)=>eco==='PyPI'?n.toLowerCase().replace(/[-_.]+/g,'-'):n;
+
+function parse(text){
+  text=text.trim();
+  if(!text) throw Error('Choose or paste a dependency file first.');
+  const out=new Map(),skipped=[];
+  const add=(name,version,eco,exact,scope)=>{
+    const m=String(version).match(/\d+(\.\d+)*([-+.]?[0-9A-Za-z.]+)?/);
+    if(!m){skipped.push(name);return}
+    out.set(name+'@'+m[0],{name,version:m[0],eco,exact,scope});
+  };
+  if(text[0]==='{'){
+    const j=JSON.parse(text);
+    if(j.packages){
+      for(const[path,p] of Object.entries(j.packages)) if(path&&!p.link) add(p.name||path.split('node_modules/').pop(),p.version,'npm',true,p.dev?'dev':'prod');
+    }else if(j.lockfileVersion){
+      const walk=o=>{for(const[n,p] of Object.entries(o||{})){add(n,p.version,'npm',true,p.dev?'dev':'prod');walk(p.dependencies)}};
+      walk(j.dependencies);
+    }else{
+      for(const[key,scope] of [['dependencies','prod'],['devDependencies','dev']])
+        for(const[n,v] of Object.entries(j[key]||{})){
+          if(/^(file|git|http|link|workspace|npm):/.test(v)) skipped.push(n);
+          else add(n,v,'npm',/^=?v?\d+\.\d+\.\d+/.test(v),scope);
+        }
+    }
+  }else for(let line of text.split('\n')){
+    line=line.split('#')[0].split(';')[0].trim();
+    if(!line||line[0]==='-') continue;
+    const m=line.match(/^([A-Za-z0-9_.-]+)(\[.*?\])?\s*(==|>=|~=)?\s*([^,\s]*)/);
+    if(m&&m[3]) add(norm(m[1],'PyPI'),m[4],'PyPI',m[3]==='==','prod');
+    else skipped.push(line);
+  }
+  if(!out.size) throw Error('No versioned dependencies found. Check the file format.');
+  return {list:[...out.values()],skipped};
+}
+
+function cmp(a,b){
+  const split=v=>{const m=v.split('+')[0].match(/^([\d.]+)(.*)$/)||[0,'0',''];return[m[1].split('.').filter(Boolean).map(Number),m[2]]};
+  const[x,p]=split(a),[y,r]=split(b);
+  for(let i=0;i<Math.max(x.length,y.length);i++){const d=(x[i]||0)-(y[i]||0);if(d)return d}
+  const w=s=>!s?0:/post/i.test(s)?1:-1;
+  return w(p)-w(r)||p.localeCompare(r,undefined,{numeric:true});
+}
+
+function cvss(vector){
+  const m=Object.fromEntries(vector.split('/').map(x=>x.split(':')));
+  const changed=m.S==='C', I={H:.56,L:.22,N:0};
+  const iss=1-(1-I[m.C])*(1-I[m.I])*(1-I[m.A]);
+  const impact=changed?7.52*(iss-.029)-3.25*(iss*.9731-.02)**13:6.42*iss;
+  const exp=8.22*{N:.85,A:.62,L:.55,P:.2}[m.AV]*{L:.77,H:.44}[m.AC]*{N:.85,L:changed?.68:.62,H:changed?.5:.27}[m.PR]*{N:.85,R:.62}[m.UI];
+  if(impact<=0)return 0;
+  return Math.ceil(Math.min((changed?1.08:1)*(impact+exp),10)*10-1e-6)/10;
+}
+
+async function api(url,body){
+  const r=await fetch(url,body&&{method:'POST',body:JSON.stringify(body)});
+  if(!r.ok) throw Error(`${new URL(url).hostname} returned error ${r.status}.`);
+  return r.json();
+}
+async function pool(items,fn){
+  let i=0;
+  await Promise.all(Array.from({length:8},async()=>{while(i<items.length)await fn(items[i++])}));
+}
+
+async function findIds(list){
+  const found=list.map(()=>[]);
+  let pending=list.map((d,i)=>({i,query:{package:{name:d.name,ecosystem:d.eco},version:d.version}}));
+  while(pending.length){
+    const batch=pending.splice(0,500);
+    const res=await api('https://api.osv.dev/v1/querybatch',{queries:batch.map(b=>b.query)});
+    res.results.forEach((r,k)=>{
+      const b=batch[k];
+      (r.vulns||[]).forEach(v=>found[b.i].push(v.id));
+      if(r.next_page_token) pending.push({i:b.i,query:{...b.query,page_token:r.next_page_token}});
+    });
+  }
+  return found;
+}
+
+function describe(v,d){
+  const vector=(v.severity||[]).find(s=>s.type==='CVSS_V3');
+  const score=vector?cvss(vector.score):null;
+  let sev=v.database_specific?.severity;
+  if(!(sev in RANK)) sev=score==null?'UNKNOWN':score>=9?'CRITICAL':score>=7?'HIGH':score>=4?'MODERATE':score>0?'LOW':'UNKNOWN';
+  const fixes=(v.affected||[]).filter(a=>a.package&&norm(a.package.name,d.eco)===d.name)
+    .flatMap(a=>a.ranges||[]).filter(r=>r.type!=='GIT')
+    .flatMap(r=>r.events).map(e=>e.fixed).filter(f=>f&&cmp(f,d.version)>0).sort(cmp);
+  const cve=[v.id,...(v.aliases||[])].find(x=>x.startsWith('CVE'));
+  return{dep:d,id:v.id,cve,aliases:v.aliases||[],sev,score,fix:fixes[0],title:v.summary||(v.details||'No summary').slice(0,110),details:v.details||''};
+}
+
+async function scan(){
+  const btn=$('scan'),say=t=>$('status').textContent=t;
+  btn.disabled=true;scanned=false;vulns=[];deps=[];render();
+  try{
+    orig=$('src').value;const{list,skipped}=parse(orig);
+    say(`Checking ${list.length} packages…`);
+    const found=await findIds(list);
+    const ids=[...new Set(found.flat())],records={};
+    say(`Loading ${ids.length} advisories…`);
+    await pool(ids,async id=>records[id]=await api('https://api.osv.dev/v1/vulns/'+encodeURIComponent(id)));
+    list.forEach((d,i)=>{
+      const seen=new Set();
+      // Prefer GitHub advisories (they carry severity), then drop duplicates by alias
+      found[i].map(id=>records[id]).filter(v=>!v.withdrawn)
+        .sort((a,b)=>b.id.startsWith('GHSA')-a.id.startsWith('GHSA'))
+        .forEach(v=>{
+          const keys=[v.id,...(v.aliases||[])];
+          if(!keys.some(k=>seen.has(k))) vulns.push(describe(v,d));
+          keys.forEach(k=>seen.add(k));
+        });
+    });
+    say('Looking up licenses…');
+    await pool(list,async d=>{
+      try{
+        const r=await api(`https://api.deps.dev/v3/systems/${d.eco}/packages/${encodeURIComponent(d.name)}/versions/${encodeURIComponent(d.version)}`);
+        d.license=r.licenses?.join(', ')||'Unknown';
+      }catch{d.license='Unknown'}
+    });
+    vulns.sort((a,b)=>RANK[b.sev]-RANK[a.sev]||(b.score||0)-(a.score||0));
+    deps=list;scanned=true;done.clear();remember();tab='Overview';q=filter='';$('input').open=false;
+    const loose=list.filter(d=>!d.exact).length;
+    say(`Scan complete at ${new Date().toLocaleTimeString()}.`+(loose?` ${loose} version ranges were checked at their lowest version; scan a lock file for exact results.`:'')+(skipped.length?` Skipped (no version): ${skipped.join(', ')}.`:''));
+  }catch(e){
+    vulns=[];
+    say(e instanceof TypeError&&/fetch|network|load/i.test(e.message)?'Scan failed: could not reach the vulnerability service. Open this file in Chrome, Edge or Firefox with an internet connection.':'Scan failed: '+e.message);
+  }
+  btn.disabled=false;render();
+}
+
+const risk=l=>/AGPL|GPL(?!.*exception)/i.test(l)&&!/LGPL/i.test(l)?'Strong copyleft, review':/LGPL|MPL|EPL|CDDL/i.test(l)?'Weak copyleft':/MIT|Apache|BSD|ISC|PSF|Python|0BSD|Unlicense|CC0/i.test(l)?'Permissive':'Unknown, review';
+const worst=d=>active().filter(v=>v.dep===d).reduce((w,v)=>!w||RANK[v.sev]>RANK[w]?v.sev:w,null);
+const upgrade=d=>{const v=active().filter(x=>x.dep===d);if(!v.length)return'None needed';const f=v.map(x=>x.fix).filter(Boolean).sort(cmp).pop();return !f?'No fix published':f+(v.some(x=>!x.fix)?' (some have no fix)':'')};
+const table=(head,rows)=>`<div class="scroll"><table><tr>${head.map(h=>`<th>${h}</th>`).join('')}</tr>${rows.join('')||`<tr><td colspan="${head.length}">Nothing matches.</td></tr>`}</table></div>`;
+const vrow=v=>`<tr data-id="${vulns.indexOf(v)}" tabindex="0"><td>${badge(v.sev)}</td><td>${esc(v.cve||v.id)}</td><td>${esc(v.dep.name)} ${esc(v.dep.version)}</td><td>${esc(v.title)}${ignored.has(key(v))?' (ignored)':''}</td><td>${esc(v.fix||'None listed')}</td></tr>`;
+const VH=['Severity','Advisory','Package','Summary','Fixed in'];
+
+const grade=()=>{const w=Math.max(-1,...active().map(v=>RANK[v.sev]));return w<0?'A':'BBCDF'[w]};
+const fixes=()=>deps.filter(worst).map(d=>{
+  const to=active().filter(v=>v.dep===d&&v.fix).map(v=>v.fix).sort(cmp).pop();
+  if(!to||!/^[\w.+-]+$/.test(to)||!/^[@\w./-]+$/.test(d.name))return null;
+  return{d,to,major:parseInt(to)!==parseInt(d.version),cmd:d.eco==='npm'?`npm install ${d.name}@${to}${d.scope==='dev'?' --save-dev':''}`:`pip install "${d.name}==${to}"`};
+}).filter(Boolean).sort((a,b)=>RANK[worst(b.d)]-RANK[worst(a.d)]);
+const HELP=`<h2>How to use</h2><div class="box"><p>1. Choose, drop or paste a dependency file, then scan.</p><p>2. Check the grade and the Vulnerabilities tab. Select a row for details.</p><p>3. Run the commands in Fix plan, then scan again.</p><p>4. If a finding does not affect you, open it and ignore it with a reason. Ignored items last until you close the page.</p><p>5. Export a CSV, SBOM or PDF for your records.</p></div>`;
+
+const SHORT={Overview:'Summary',Vulnerabilities:'Problems','Fix plan':'How to fix',Dependencies:'Packages'};
+const MEANING={CRITICAL:'Very serious. Attackers may cause major damage. Fix today.',HIGH:'Serious risk. Fix this week.',MODERATE:'Risk in certain situations. Fix soon.',LOW:'Small risk. Fix when convenient.',UNKNOWN:'Not rated yet. Read the details.'};
+const vcard=v=>`<div class="card ${v.sev}" data-id="${vulns.indexOf(v)}" tabindex="0"><span class="sev ${v.sev}">${v.sev[0]+v.sev.slice(1).toLowerCase()}</span>${ignored.has(key(v))?' (ignored)':''}<h3>${esc(v.title)}</h3><p>In <b>${esc(v.dep.name)} ${esc(v.dep.version)}</b>. ${v.fix?'Update to '+esc(v.fix)+' or later.':'No fixed version is listed yet.'}</p><p>${MEANING[v.sev]}</p></div>`;
+const done=new Set();let trend='',orig='',skipMajor=false;
+function fixedFile(){
+  const map=new Map(fixes().filter(f=>!(skipMajor&&f.major)).map(f=>[f.d.name,f.to])),t=orig.trim();let out,count=0,name;
+  if(t[0]==='{'){
+    const j=JSON.parse(t);
+    if(j.packages||j.lockfileVersion)return null;
+    name='package.json';
+    for(const k of ['dependencies','devDependencies'])for(const n in j[k]||{})if(map.has(n)){const pre=/^[\^~]/.test(j[k][n])?j[k][n][0]:'';j[k][n]=pre+map.get(n);count++}
+    out=JSON.stringify(j,null,/\n\t/.test(orig)?'\t':2)+'\n';
+  }else{
+    name='requirements.txt';
+    out=orig.split('\n').map(line=>{const m=line.match(/^([A-Za-z0-9_.-]+)(\[.*?\])?\s*(==|>=|~=)\s*([^,\s;#]+)(.*)$/);const to=m&&map.get(norm(m[1],'PyPI'));if(to){count++;return m[1]+(m[2]||'')+m[3]+to+m[5]}return line}).join('\n');
+  }
+  return{name,out,count};
+}
+function doFix(act){
+  const r=fixedFile();
+  if(!r){save('fix-commands.sh','#!/bin/sh\n# Run these in your project folder\n'+fixes().filter(f=>!(skipMajor&&f.major)).map(f=>f.cmd).join('\n')+'\n','text/plain');$('status').textContent='A lock file should not be edited by hand, so you got a script of fix commands instead. Run it in your project folder.';return}
+  if(!r.count){$('status').textContent='Nothing could be fixed automatically in this file.';return}
+  if(act==='rescan'){$('src').value=r.out;scan();return}
+  save(r.name,r.out,'text/plain');
+  $('status').textContent=`Fixed file downloaded: ${r.count} package${r.count===1?'':'s'} updated. Replace your old file with it, install, then scan again.`;
+}
+const score=()=>Math.max(0,100-active().reduce((s,v)=>s+({CRITICAL:30,HIGH:15,MODERATE:7,LOW:2,UNKNOWN:3})[v.sev],0));
+const ring=()=>{const s=score(),C=2*Math.PI*52;return `<div class="ring ${grade()}"><svg width="132" height="132" viewBox="0 0 120 120"><circle cx="60" cy="60" r="52" fill="none" stroke="var(--line)" stroke-width="10"/><circle cx="60" cy="60" r="52" fill="none" stroke="var(--ring)" stroke-width="10" stroke-linecap="round" stroke-dasharray="${C*s/100} ${C}"/></svg><div class="t"><b>${s}</b><small>out of 100</small><small>Grade ${grade()}</small></div></div>`};
+const effort=f=>{const a=f.d.version.split('.').map(x=>parseInt(x)||0),b=f.to.split('.').map(x=>parseInt(x)||0);return a[0]!==b[0]?'Careful: major update':a[1]!==b[1]?'Medium: minor update':'Easy: patch update'};
+const next=()=>{const f=fixes()[0];return f?`<div class="next"><b>Start here</b><p>Update ${esc(f.d.name)} first. ${effort(f)}.</p><code>${esc(f.cmd)}</code><div class="row" style="margin-top:10px"><button class="primary" data-act="download">Fix my file automatically</button><button data-act="rescan">Fix and re-scan</button></div></div>`:''};
+function remember(){try{const k='depscope-history',h=JSON.parse(localStorage.getItem(k)||'[]'),l=h[h.length-1],n=active().length;trend=l?`Since your last scan on ${new Date(l.t).toLocaleDateString()}: ${n<l.n?(l.n-n)+' fewer':n>l.n?(n-l.n)+' more':'no change in'} ${Math.abs(n-l.n)===1?'problem':'problems'} (was ${l.n}).`:'';h.push({t:Date.now(),n});localStorage.setItem(k,JSON.stringify(h.slice(-5)))}catch{trend=''}}
+const GLOSS=`<h2>Words explained</h2><div class="box"><p><b>Vulnerability:</b> a known weakness in a package that attackers can misuse.</p><p><b>CVE:</b> the official ID number of a vulnerability.</p><p><b>CVSS:</b> a 0 to 10 danger score. Higher is worse.</p><p><b>Direct package:</b> one you chose yourself.</p><p><b>Indirect (transitive):</b> one that came along with another package.</p><p><b>SBOM:</b> a full ingredient list of your software.</p><p><b>Patch, minor, major update:</b> a small fix, new features, or a big change that may break things.</p></div>`;
+function summary(){
+  const open=active(),bad=deps.filter(worst).sort((a,b)=>RANK[worst(b)]-RANK[worst(a)]),top=open[0]?.sev;
+  const levels=Object.keys(RANK).map(x=>[x,open.filter(v=>v.sev===x).length]).filter(x=>x[1]);
+  const head=!open.length?'No known problems found':['CRITICAL','HIGH'].includes(top)?'Action needed before you ship':'Some updates are recommended';
+  return `<div class="verdict">${ring()}<div><h1>${head}</h1><p>${bad.length} of ${deps.length} packages have problems. ${open.length} ${open.length===1?'problem':'problems'} in total.</p>${trend?`<p>${trend}</p>`:''}</div></div>${next()}
+<div class="bar">${levels.map(([x,n])=>`<i class="${x}" style="flex:${n}"></i>`).join('')}</div>
+<div class="row">${levels.map(([x,n])=>`<span>${badge(x)}: ${n}</span>`).join('&emsp;')}</div>
+<h2>${bad.length?'Packages to update, most urgent first':'Nothing to update'}</h2>${bad.map(d=>`<div class="card ${worst(d)}"><h3>${esc(d.name)}</h3><p>You have ${esc(d.version)}. ${upgrade(d)==='No fix published'?'No safe version is published yet.':'Update to <b>'+esc(upgrade(d))+'</b>.'}</p><p>${open.filter(v=>v.dep===d).length} problem(s). ${MEANING[worst(d)]}</p><button data-pkg="${esc(d.name)}">See problems</button></div>`).join('')}`;
+}
+function label(){
+  document.querySelectorAll('#view table').forEach(t=>{
+    const heads=[...t.querySelectorAll('th')].map(h=>h.textContent);
+    t.querySelectorAll('tr').forEach(r=>{const c=r.querySelectorAll('td');if(c.length===heads.length)c.forEach((d,i)=>d.dataset.label=heads[i])});
+  });
+}
+function render(){
+  $('nav').innerHTML=VIEWS.map(v=>`<button data-tab="${v}" class="${v===tab?'on':''}">${innerWidth<=720&&v==='Fix plan'?'Fix':SHORT[v]||v}</button>`).join('');
+  if(tab==='Help'){$('view').innerHTML=HELP+GLOSS;return}
+  document.body.classList.toggle('has',scanned);$('steps').innerHTML=['1 Add your file','2 Read the results','3 Fix and check again'].map((t,i)=>`<li class="${i<(scanned?1:0)?'ok':i===(scanned?1:0)?'on':''}">${t}</li>`).join('');
+  if(!scanned){$('view').innerHTML='<h2>How it works</h2><div class="box"><p>1. Add your dependency file.</p><p>2. Read your grade and the list of risky packages.</p><p>3. Copy the update commands and check again.</p></div>';return}
+  const hit=(...t)=>t.join(' ').toLowerCase().includes(q.toLowerCase());
+  let h='';
+  if(tab==='Overview'){
+    h=summary();
+  }else if(tab==='Fix plan'){
+    const list=fixes(),n=list.filter(f=>done.has(f.d.name)).length;
+    h=`<h2>Fix checklist</h2>${list.length?`<p>${n} of ${list.length} done</p><div class="prog"><i style="width:${100*n/list.length}%"></i></div><div class="next"><b>Fix my file automatically</b><p>We update the versions in your file. Check it, install, then scan again.</p><label><input type="checkbox" id="skipmajor" ${skipMajor?'checked':''}> Skip risky major updates</label><div class="row" style="margin-top:10px"><button class="primary" data-act="download">Download fixed file</button><button data-act="rescan">Fix and re-scan</button></div></div><div class="row" style="margin-top:12px"><button id="copy">Copy all commands</button></div><p>Run each command, test your app, then tick it off. Scan again at the end.</p>`+list.map(f=>`<div class="card ${worst(f.d)}"><label><input type="checkbox" data-done="${esc(f.d.name)}" ${done.has(f.d.name)?'checked':''}> <b>${esc(f.d.name)} ${esc(f.d.version)} to ${esc(f.to)}</b></label> <span class="tag">${effort(f)}</span><code>${esc(f.cmd)}</code></div>`).join(''):'<p>No upgrades with a published fix are needed.</p>'}`;
+  }else{
+    h=`<div class="row" style="margin:18px 0 8px"><input id="q" placeholder="Search" aria-label="Search" value="${esc(q)}">${tab==='Vulnerabilities'?`<select id="f" aria-label="Severity"><option value="">All severities</option>${Object.keys(RANK).map(s=>`<option ${s===filter?'selected':''}>${s}</option>`).join('')}</select>`:''}</div>`;
+    if(tab==='Vulnerabilities') h+=vulns.filter(v=>(!filter||v.sev===filter)&&hit(v.dep.name,v.id,v.cve,v.title)).map(vcard).join('')||'<p>Nothing matches.</p>';
+    if(tab==='Dependencies') h+=table(['Package','Version','Ecosystem','Scope','Highest severity','Upgrade to'],deps.filter(d=>hit(d.name)).map(d=>`<tr><td>${esc(d.name)}</td><td>${esc(d.version)}${d.exact?'':' (range)'}</td><td>${d.eco}</td><td>${d.scope}</td><td>${worst(d)?badge(worst(d)):'No known issues'}</td><td>${esc(upgrade(d))}</td></tr>`));
+    if(tab==='Licenses') h+=table(['Package','License','Assessment'],deps.filter(d=>hit(d.name,d.license)).map(d=>`<tr><td>${esc(d.name)}</td><td>${esc(d.license)}</td><td>${risk(d.license)}</td></tr>`));
+  }
+  $('view').innerHTML=h;
+  label();
+}
+
+function open_(i){
+  const v=vulns[i];
+  $('detail').innerHTML=`<h2 style="margin-top:0">${esc(v.title)}</h2>${badge(v.sev)}${v.score!=null?` CVSS ${v.score}`:''}
+<p>${esc([v.id,...v.aliases].join(', '))}</p><p>${esc(v.dep.name)} ${esc(v.dep.version)}. ${v.fix?'Upgrade to '+esc(v.fix)+' or later.':'No fixed version is listed.'}</p>
+<p><b>What this means:</b> ${MEANING[v.sev]}</p><details><summary>Technical details</summary><pre>${esc(v.details)}</pre></details>
+<p><a href="https://osv.dev/vulnerability/${encodeURIComponent(v.id)}" target="_blank" rel="noopener">View full advisory</a></p>`;
+  const why=ignored.get(key(v));
+  $('detail').insertAdjacentHTML('beforeend',why?`<p>Ignored: ${esc(why)}</p><button id="ig">Restore finding</button>`:'<input id="why" placeholder="Reason for ignoring" aria-label="Reason for ignoring"> <button id="ig">Ignore finding</button>');
+  $('ig').onclick=()=>{
+    if(why) ignored.delete(key(v));
+    else{const r=$('why').value.trim();if(!r){$('why').focus();return}ignored.set(key(v),r)}
+    $('dlg').close();render();
+  };
+  $('dlg').showModal();
+}
+
+function save(name,text,type){
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(new Blob([text],{type}));a.download=name;a.click();
+  setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+}
+const need=()=>scanned||($('status').textContent='Run a scan before exporting.',false);
+$('csv').onclick=()=>{
+  if(!need())return;
+  const cell=x=>`"${String(x??'').replace(/^[=+\-@]/,"'$&").replace(/"/g,'""')}"`;
+  const rows=[['Package','Version','License','Advisory','Severity','CVSS','Fixed in','Summary','Ignored because']];
+  deps.forEach(d=>{const v=vulns.filter(x=>x.dep===d);(v.length?v:[{}]).forEach(x=>rows.push([d.name,d.version,d.license,x.id,x.sev,x.score,x.fix,x.title,x.id&&ignored.get(key(x))]))});
+  save('sca-report.csv',rows.map(r=>r.map(cell).join(',')).join('\n'),'text/csv');
+};
+$('sbom').onclick=()=>{
+  if(!need())return;
+  const purl=d=>`pkg:${d.eco.toLowerCase()}/${d.name.replace('@','%40')}@${d.version}`;
+  save('sbom.cdx.json',JSON.stringify({bomFormat:'CycloneDX',specVersion:'1.5',version:1,
+    metadata:{timestamp:new Date().toISOString()},
+    components:deps.map(d=>({type:'library','bom-ref':purl(d),name:d.name,version:d.version,purl:purl(d),...(d.license!=='Unknown'&&{licenses:[{license:{name:d.license}}]})})),
+    vulnerabilities:vulns.map(v=>({id:v.id,source:{name:'OSV'},ratings:[{severity:v.sev==='MODERATE'?'medium':v.sev.toLowerCase()}],affects:[{ref:purl(v.dep)}]}))
+  },null,2),'application/json');
+};
+$('scan').onclick=scan;
+$('file').onchange=async e=>{const f=e.target.files[0];if(f){$('src').value=await f.text();scan()}};
+$('nav').onclick=e=>{if(e.target.dataset.tab){tab=e.target.dataset.tab;scrollTo(0,0);q=filter='';render()}};
+$('view').onclick=e=>{
+  if(e.target.dataset.act){doFix(e.target.dataset.act);return}
+  if(e.target.id==='copy'){
+    const t=fixes().map(f=>f.cmd).join('\n');
+    navigator.clipboard.writeText(t).then(()=>e.target.textContent='Copied').catch(()=>e.target.textContent='Copy blocked, select the text instead');
+    return;
+  }
+  const row=e.target.closest('[data-id]'),pkg=e.target.dataset.pkg;
+  if(row) open_(row.dataset.id);
+  else if(pkg){tab='Vulnerabilities';filter='';q=pkg;scrollTo(0,0);render()}
+};
+$('view').onkeydown=e=>{if(e.key==='Enter'&&e.target.dataset.id)open_(e.target.dataset.id)};
+$('view').oninput=e=>{
+  if(e.target.id==='skipmajor'){skipMajor=e.target.checked;render();return}
+  if(e.target.dataset.done){const k=e.target.dataset.done;done.has(k)?done.delete(k):done.add(k);render();return}
+  if(e.target.id==='q'){q=e.target.value;render();const i=$('q');i.focus();i.setSelectionRange(q.length,q.length)}
+  if(e.target.id==='f'){filter=e.target.value;render()}
+};
+document.ondragover=e=>e.preventDefault();
+document.ondrop=async e=>{e.preventDefault();const f=e.dataTransfer.files[0];if(f&&!$('scan').disabled){$('src').value=await f.text();scan()}};
+$('print').onclick=()=>{
+  if(!need())return;
+  $('report').innerHTML=`<h1>Dependency security report</h1><p>${new Date().toLocaleString()}. Grade ${grade()}. ${deps.length} dependencies, ${active().length} open findings, ${vulns.length-active().length} ignored.</p><h2>Vulnerabilities</h2>${table(VH,vulns.map(vrow))}<h2>Licenses</h2>${table(['Package','Version','License','Assessment'],deps.map(d=>`<tr><td>${esc(d.name)}</td><td>${esc(d.version)}</td><td>${esc(d.license)}</td><td>${risk(d.license)}</td></tr>`))}`;
+  window.print();
+};
+matchMedia('(max-width:720px)').onchange=render;
+const ls={get:k=>{try{return localStorage.getItem(k)}catch{return null}},set:(k,v)=>{try{localStorage.setItem(k,v)}catch{}}};
+const applyPrefs=()=>{const t=ls.get('ds-theme')||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');document.documentElement.dataset.theme=t;document.body.classList.toggle('big',ls.get('ds-big')==='1');$('theme').textContent=t==='dark'?'Light':'Dark'};
+$('theme').onclick=()=>{ls.set('ds-theme',document.documentElement.dataset.theme==='dark'?'light':'dark');applyPrefs()};
+$('big').onclick=()=>{ls.set('ds-big',ls.get('ds-big')==='1'?'0':'1');applyPrefs()};
+$('copysum').onclick=()=>{if(!need())return;const t=`DepScope result: ${score()}/100, grade ${grade()}. ${deps.filter(worst).length} of ${deps.length} packages have problems (${active().length} findings).\n`+fixes().map(f=>f.cmd).join('\n');navigator.clipboard.writeText(t).then(()=>$('copysum').textContent='Copied').catch(()=>$('status').textContent='Copy blocked by the browser.')};
+applyPrefs();
+render();
+</script>
+</body>
+</html>
